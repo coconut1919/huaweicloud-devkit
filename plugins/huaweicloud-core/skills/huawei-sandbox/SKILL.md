@@ -117,7 +117,7 @@ Selection rules（按意图自动选池；具体按 [Pool-Selection Gate](#pool-
   - **persistent**：播报沙箱生命周期（闲置关机、数据盘保留、闲置回收上限），使用 `sandboxLifetime` / connect 的 `pool.ttl_hint` 口径；并提示“如暂时不需要使用，建议尽快关机，避免持续消耗核时；可以告诉我帮你关机（实例与数据盘保留，下次连接会自动唤醒）”。不要播报 devbridge 隧道有效期或自动续期。
 - **烧核播报口径**：沙箱运行消耗核时，播报用「平台赠送 + 活动赚取」口径（非直接计费）；账号核时耗尽（`HD.97520422`）时工具返回值给出友好引导
 - **关机纪律**：仅当开发者明确要求关机时调用 `huaweicloud_sandbox_shutdown`；调用前确认一次，绝不自动关机。关机 ≠ 删除：只 close，不 delete，实例与 EVS 数据盘保留，下次 connect 自动唤醒。非持久化沙箱也可关机，但不主动提示；不要向开发者提“控制台关机”。
-- **删除纪律**：不向开发者暴露生命周期删除 API（回收走平台闲置策略 G1）；开发者主动删除时必须二次确认（确认要删除？数据不可恢复）；绝不做延后代删
+- **删除纪律**：DevBox 后端提供 `huaweicloud_sandbox_kill`（真删除，数据不可恢复）；仅开发者明确要求删除且二次确认后调用。legacy DevStation 后端不提供删除，回收走平台闲置策略 G1；绝不做延后代删
 - 不支持传 `template_id`；自定义模板已下线，客户端只传 `pool_type`
 - 完整口径、容量规划与 G 清单：[references/resource-pool.md](references/resource-pool.md)
 
@@ -153,6 +153,7 @@ Selection rules（按意图自动选池；具体按 [Pool-Selection Gate](#pool-
 | `huaweicloud_sandbox_connect`     | Connect to sandbox (one instance per user per pool; `pool_type` selects ephemeral/persistent, default ephemeral) |
 | `huaweicloud_sandbox_credentials` | Inject temporary AK/SK into a running sandbox                                                                    |
 | `huaweicloud_sandbox_shutdown`    | Shut down a running sandbox (close only; instance/data disk retained; reconnect wakes it)                        |
+| `huaweicloud_sandbox_kill`        | Permanently delete a sandbox (DevBox backend; destructive; explicit confirmation required)                       |
 
 ### Tunnel Persistence (public URL lifetime)
 

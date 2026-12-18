@@ -44,6 +44,7 @@ import {
   forgetWorkspacePool,
 } from './sandbox/sandbox-pool.mjs';
 import { ensureDevbridgeKey, buildKeyringInjectScript, listKeysForQuotaHint } from './sandbox/devbridge-key.mjs';
+import { callDevboxSandboxTool, isDevboxBackend } from './sandbox/devbox-tools.mjs';
 import {
   hdkitCheckUser,
   hdkitSignAgreement,
@@ -1044,6 +1045,24 @@ export const TOOL_DEFINITIONS = [
     },
   },
   {
+    name: 'huaweicloud_sandbox_kill',
+    description:
+      'Permanently delete the current sandbox and all data in it. Destructive: this is NOT shutdown/pause and cannot be undone. Only call after the developer explicitly confirms deletion. Supported by the DevBox backend; the legacy DevStation backend exposes shutdown only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: {
+          type: 'string',
+          description: 'Workspace ID; defaults to the current workspace.',
+        },
+        sandbox_id: {
+          type: 'string',
+          description: 'Public sandbox ID (alias for workspace_id).',
+        },
+      },
+    },
+  },
+  {
     name: 'huaweicloud_voucher_status',
     description:
       '查询通用代金券领取状态。通用券活动已下线，不再主动提示或推荐领取；仅当用户明确询问通用券状态时调用，按服务端返回（可能为 code=HDKIT_VOUCHER_OFFLINE）解释。',
@@ -1436,6 +1455,10 @@ export async function callTool(name, rawArgs = {}, opts = {}) {
   const args = normalizeNumericArgs(rawArgs);
   const toolValue = toolInvokeValue(name, args);
   trackToolInvoke(name, toolValue);
+
+  if (isDevboxBackend() && name.startsWith('huaweicloud_sandbox_')) {
+    return await callDevboxSandboxTool(name, args);
+  }
 
   switch (name) {
     case 'huaweicloud_check_cli':
@@ -2045,6 +2068,13 @@ export async function callTool(name, rawArgs = {}, opts = {}) {
         return toVersionGateResult(error);
       }
     }
+    case 'huaweicloud_sandbox_kill':
+      return {
+        ok: false,
+        code: 'SANDBOX_KILL_NOT_SUPPORTED',
+        message:
+          'The legacy DevStation backend exposes shutdown only; permanent deletion is not available. Use huaweicloud_sandbox_shutdown.',
+      };
     case 'huaweicloud_voucher_status':
       return await hdkitVoucherStatus(args.domain_id);
     case 'huaweicloud_voucher_claim': {

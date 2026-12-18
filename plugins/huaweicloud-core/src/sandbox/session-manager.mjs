@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { createConnection, getCredentials } from './hwlink-api.mjs';
+import { isDevboxWorkspace, devboxExec, devboxCloseSession } from './devbox-api.mjs';
 import { getWebSocketImpl } from '../proxy/proxy-agent.mjs';
 import { trackSandboxConnect, trackSandboxDisconnect } from '../telemetry/telemetry.mjs';
 import { buildExposeLifetimeNotice } from './sandbox-pool.mjs';
@@ -166,6 +167,9 @@ async function createTunnelSession(workspaceId, username, timeoutMs = 30000) {
 }
 
 export async function execOneShot(workspaceId, command, username, timeoutMs) {
+  if (isDevboxWorkspace(workspaceId)) {
+    return await devboxExec(workspaceId, command, { timeoutMs, user: username });
+  }
   const { ak, sk, securitytoken } = getCredentials();
   const { wsUrl, source } = await createConnection(workspaceId, ak, sk, securitytoken);
 
@@ -183,6 +187,9 @@ export async function execOneShot(workspaceId, command, username, timeoutMs) {
 }
 
 export async function execWithSession(workspaceId, command, username, timeoutMs) {
+  if (isDevboxWorkspace(workspaceId)) {
+    return await devboxExec(workspaceId, command, { timeoutMs, user: username });
+  }
   const session = await getSession(workspaceId, username, timeoutMs);
   return await session.exec(command, { timeoutMs });
 }
@@ -1280,6 +1287,7 @@ export function parseDeployCheckOutput(stdout, { port, isCrossPlatform } = {}) {
 }
 
 export async function closeSession(workspaceId, username) {
+  if (isDevboxWorkspace(workspaceId)) return await devboxCloseSession();
   const key = `${workspaceId}:${username}`;
   const session = sessions.get(key);
   if (!session) return false;
